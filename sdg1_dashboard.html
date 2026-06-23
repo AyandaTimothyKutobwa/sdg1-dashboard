@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SDG 1: No Poverty — ISS Data Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --navy:#1F4E79;--dkblue:#0D2B4E;--midblue:#163556;
+    --blue:#2E75B6;--sky:#00B0F0;--gold:#C9A84C;
+    --red:#C00000;--orange:#ED7D31;--purple:#7030A0;
+    --teal:#005A4B;--green:#70AD47;
+    --white:#fff;--lgray:#F2F2F2;--mgray:#D0D8E4;--dgray:#333;
+  }
+  body{font-family:'Segoe UI',Arial,sans-serif;background:#0A1628;color:#e2e8f0;min-height:100vh}
+
+  /* HEADER */
+  .header{background:linear-gradient(135deg,var(--dkblue),var(--navy));border-bottom:3px solid var(--gold);padding:18px 28px 14px}
+  .header-top{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px}
+  .header-label{font-size:11px;letter-spacing:3px;color:var(--sky);font-weight:700;text-transform:uppercase;margin-bottom:4px}
+  .header-title{font-size:22px;font-weight:800;color:#fff;margin:0}
+  .header-sub{font-size:12px;color:#94a3b8;margin-top:3px}
+  .country-filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
+  .filter-btn{padding:5px 12px;border-radius:20px;border:2px solid;font-size:11px;font-weight:700;cursor:pointer;transition:all .2s;background:transparent}
+  .filter-btn.active{opacity:1}
+  .filter-btn:not(.active){opacity:0.4}
+
+  /* MAIN */
+  .main{padding:16px 22px 40px}
+
+  /* KPI CARDS */
+  .kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+  .kpi{border-radius:10px;padding:14px 16px;border-top:3px solid}
+  .kpi-num{font-size:28px;font-weight:800;line-height:1;margin-bottom:6px}
+  .kpi-label{font-size:10.5px;color:#cbd5e1;line-height:1.4;margin-bottom:4px}
+  .kpi-src{font-size:8.5px;color:#64748b;font-style:italic}
+
+  /* TABS */
+  .tabs{display:flex;gap:3px;margin-bottom:12px;border-bottom:1px solid #1e3a5f}
+  .tab{padding:8px 16px;border-radius:8px 8px 0 0;border:none;background:transparent;color:#64748b;font-size:12px;cursor:pointer;transition:all .2s;font-family:inherit;border-bottom:2px solid transparent}
+  .tab.active{background:#1F4E79;color:#fff;font-weight:700;border-bottom-color:var(--gold)}
+
+  /* PANELS */
+  .panel{display:none}.panel.active{display:block}
+
+  /* CHART CARDS */
+  .chart-card{background:#0D1F3C;border-radius:12px;border:1px solid #1e3a5f;padding:16px 18px;margin-bottom:14px}
+  .chart-title{font-size:13px;font-weight:700;color:#fff;margin-bottom:3px}
+  .chart-sub{font-size:10px;color:#64748b;margin-bottom:12px}
+  .chart-wrap{position:relative}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+  /* TABLE */
+  table{width:100%;border-collapse:collapse;font-size:11px;margin-top:12px}
+  th{background:var(--navy);color:#fff;padding:8px 10px;text-align:left;font-weight:700}
+  td{padding:7px 10px;border-bottom:1px solid #1e3a5f}
+  tr:nth-child(even) td{background:#0A1628}
+  tr:nth-child(odd) td{background:#0D1F3C}
+
+  /* INSIGHT CARDS */
+  .insight-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+  .insight{border-radius:10px;padding:14px 15px;border-top:3px solid}
+  .insight-icon{font-size:18px;margin-bottom:6px}
+  .insight-title{font-size:11.5px;font-weight:700;margin-bottom:5px}
+  .insight-body{font-size:10.5px;color:#94a3b8;line-height:1.6}
+
+  /* MAP */
+  .map-wrap{background:#061020;border-radius:10px;padding:12px;margin-bottom:12px}
+  .map-controls{display:flex;gap:8px;margin-bottom:10px;align-items:center}
+  .map-btn{padding:6px 14px;border-radius:20px;border:none;font-size:11px;font-weight:700;cursor:pointer;transition:all .2s;font-family:inherit}
+  .map-btn.pov{background:var(--red);color:#fff}
+  .map-btn.sp{background:var(--sky);color:#000}
+  .map-btn:not(.active-map){opacity:0.4}
+  svg.world{width:100%;height:auto}
+  .bubble-label{font-size:9px;fill:#fff;font-weight:700;text-anchor:middle;pointer-events:none}
+  .bubble-sub{font-size:7px;fill:#cbd5e1;text-anchor:middle;pointer-events:none}
+  .tooltip{position:fixed;background:#0D2B4E;border:1px solid var(--sky);border-radius:8px;padding:10px 14px;font-size:11px;color:#fff;pointer-events:none;display:none;z-index:999;min-width:150px}
+  .tooltip strong{color:var(--gold);display:block;margin-bottom:4px;font-size:12px}
+
+  /* SCATTER */
+  .scatter-note{margin-top:10px;padding:10px 14px;background:#0A1628;border-radius:8px;border:1px solid #1e3a5f;font-size:10.5px;color:#94a3b8;line-height:1.6}
+
+  /* FOOTER */
+  .footer{margin-top:20px;padding:12px 16px;background:#0D1F3C;border-radius:10px;border:1px solid #1e3a5f;font-size:9.5px;color:#64748b;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
+
+  @media(max-width:700px){
+    .kpi-row{grid-template-columns:repeat(2,1fr)}
+    .two-col{grid-template-columns:1fr}
+    .insight-row{grid-template-columns:1fr}
+    .header-top{flex-direction:column}
+  }
+</style>
+</head>
+<body>
+
+<div class="tooltip" id="tooltip"></div>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-top">
+    <div>
+      <div class="header-label">ISS Data Analytics Project · Cycle 1 · Summer 2026</div>
+      <h1 class="header-title">SDG 1: No Poverty — Interactive Dashboard</h1>
+      <p class="header-sub">Does Social Protection Coverage Drive Faster Poverty Reduction? · 2015–2022 · 6 Countries</p>
+    </div>
+  </div>
+  <div class="country-filters" id="countryFilters"></div>
+</div>
+
+<div class="main">
+
+  <!-- KPI CARDS -->
+  <div class="kpi-row">
+    <div class="kpi" style="background:#2D0A0A;border-color:var(--red)">
+      <div class="kpi-num" style="color:var(--red)">847M</div>
+      <div class="kpi-label">People in Extreme Poverty</div>
+      <div class="kpi-src">World Bank, 2024</div>
+    </div>
+    <div class="kpi" style="background:#1a2a3a;border-color:var(--gold)">
+      <div class="kpi-num" style="color:var(--gold)">52.4%</div>
+      <div class="kpi-label">Global Social Protection Coverage</div>
+      <div class="kpi-src">ILO WSPR, 2023</div>
+    </div>
+    <div class="kpi" style="background:#082535;border-color:var(--sky)">
+      <div class="kpi-num" style="color:var(--sky)">8.9%</div>
+      <div class="kpi-label">Projected Still Poor by 2030</div>
+      <div class="kpi-src">UN SDG Report, 2025</div>
+    </div>
+    <div class="kpi" style="background:#2D0A0A;border-color:var(--red)">
+      <div class="kpi-num" style="color:var(--red)">3.8B</div>
+      <div class="kpi-label">People with Zero Social Protection</div>
+      <div class="kpi-src">ILO WSPR, 2024</div>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('trend',this)">📈 Poverty Trends</button>
+    <button class="tab" onclick="showTab('bar',this)">📊 Country Comparison</button>
+    <button class="tab" onclick="showTab('map',this)">🗺 World Map</button>
+    <button class="tab" onclick="showTab('scatter',this)">◉ Scatter Plot</button>
+  </div>
+
+  <!-- TREND PANEL -->
+  <div class="panel active" id="panel-trend">
+    <div class="two-col">
+      <div class="chart-card">
+        <div class="chart-title">Extreme Poverty Trend 2015–2022</div>
+        <div class="chart-sub">% population below $3.00/day (2021 PPP) · Source: World Bank PIP · SDG Indicator 1.1.1</div>
+        <div class="chart-wrap"><canvas id="trendChart" height="220"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Social Protection Coverage 2015–2022</div>
+        <div class="chart-sub">% population covered by ≥1 benefit · Source: ILO ILOSTAT · SDG Indicator 1.3.1</div>
+        <div class="chart-wrap"><canvas id="spChart" height="220"></canvas></div>
+      </div>
+    </div>
+    <div class="insight-row">
+      <div class="insight" style="background:#0D1F3C;border-color:var(--sky)">
+        <div class="insight-icon">📉</div>
+        <div class="insight-title" style="color:var(--sky)">COVID-19 Shock (2020)</div>
+        <div class="insight-body">Every country shows a poverty spike in 2020. Countries with pre-existing social protection systems (Brazil, USA) recovered fastest. Zimbabwe had almost no mechanism to respond.</div>
+      </div>
+      <div class="insight" style="background:#0D1F3C;border-color:var(--gold)">
+        <div class="insight-icon">📈</div>
+        <div class="insight-title" style="color:var(--gold)">Bangladesh's Rapid Decline</div>
+        <div class="insight-body">Bangladesh reduced extreme poverty from 41.2% (2015) to 18.4% (2022) — the steepest sustained decline among study countries, driven by economic growth and expanding social programs.</div>
+      </div>
+      <div class="insight" style="background:#0D1F3C;border-color:var(--red)">
+        <div class="insight-icon">⚠</div>
+        <div class="insight-title" style="color:var(--red)">Zimbabwe: Persistently High</div>
+        <div class="insight-body">Zimbabwe's poverty rate has barely moved (65.2% → 65.0%), and social protection coverage remains below 11%. Without investment in social protection, this trajectory will continue.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BAR PANEL -->
+  <div class="panel" id="panel-bar">
+    <div class="chart-card">
+      <div class="chart-title">Country Comparison — Poverty Rate vs. Social Protection Coverage (Latest Year)</div>
+      <div class="chart-sub">Red = Poverty Rate % · Blue = Social Protection Coverage % · Sorted by poverty rate (highest first) · Source: World Bank PIP + ILO ILOSTAT</div>
+      <div class="chart-wrap"><canvas id="barChart" height="160"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Full Data Table — All Indicators (Latest Year per Country)</div>
+      <div class="chart-sub">Source: World Bank PIP, ILO ILOSTAT, UNDP MPI, World Bank WDI</div>
+      <table id="dataTable">
+        <thead><tr>
+          <th>Country</th><th>Income Group</th><th>Poverty Rate %</th>
+          <th>Social Protection %</th><th>Gini Index</th>
+          <th>GDP/capita (USD)</th><th>SP Spend % GDP</th>
+        </tr></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- MAP PANEL -->
+  <div class="panel" id="panel-map">
+    <div class="chart-card">
+      <div class="chart-title">🌍 Geographic Distribution of Poverty & Study Countries</div>
+      <div class="chart-sub">Global poverty concentration · 6 study countries highlighted · Toggle indicator · Hover for details</div>
+      <div class="map-controls">
+        <button class="map-btn pov active-map" id="btnPov" onclick="setMapMetric('pov')">🔴 Poverty Rate</button>
+        <button class="map-btn sp" id="btnSp" onclick="setMapMetric('sp')">🔵 Social Protection</button>
+        <span style="font-size:10px;color:#64748b;margin-left:8px">Hover over circles for country details</span>
+      </div>
+      <div class="map-wrap" style="position:relative">
+        <svg id="worldSvg" viewBox="0 0 960 500" style="width:100%;height:auto;display:block">
+          <!-- Ocean -->
+          <rect width="960" height="500" fill="#061828" rx="8"/>
+          <!-- Grid lines -->
+          <line x1="0" y1="250" x2="960" y2="250" stroke="#0D2B4E" stroke-width="1" opacity="0.5"/>
+          <line x1="480" y1="0" x2="480" y2="500" stroke="#0D2B4E" stroke-width="1" opacity="0.5"/>
+          <line x1="0" y1="125" x2="960" y2="125" stroke="#0D2B4E" stroke-width="0.5" opacity="0.3"/>
+          <line x1="0" y1="375" x2="960" y2="375" stroke="#0D2B4E" stroke-width="0.5" opacity="0.3"/>
+          <line x1="240" y1="0" x2="240" y2="500" stroke="#0D2B4E" stroke-width="0.5" opacity="0.3"/>
+          <line x1="720" y1="0" x2="720" y2="500" stroke="#0D2B4E" stroke-width="0.5" opacity="0.3"/>
+          <!-- Grid labels -->
+          <text x="482" y="12" fill="#1e3a5f" font-size="9" font-family="Arial">0°</text>
+          <text x="482" y="248" fill="#1e3a5f" font-size="9" font-family="Arial">Equator</text>
+          <!-- NORTH AMERICA -->
+          <path d="M80,80 L220,80 L240,100 L250,140 L240,180 L220,220 L200,240 L180,250 L160,240 L130,230 L100,200 L80,170 L65,140 L70,110 Z" fill="#0D2B4E" opacity="0.8"/>
+          <!-- SOUTH AMERICA -->
+          <path d="M160,270 L220,265 L240,290 L245,330 L235,370 L215,410 L190,430 L165,435 L145,420 L135,390 L130,350 L135,310 L145,285 Z" fill="#0D2B4E" opacity="0.8"/>
+          <!-- EUROPE -->
+          <path d="M420,70 L510,65 L530,80 L535,110 L520,130 L500,140 L470,140 L445,130 L425,115 L415,95 Z" fill="#0D2B4E" opacity="0.8"/>
+          <!-- AFRICA -->
+          <path d="M440,155 L520,150 L545,165 L555,200 L558,250 L548,300 L530,350 L505,385 L478,400 L450,400 L425,380 L408,340 L402,290 L405,240 L415,200 L425,170 Z" fill="#0D2B4E" opacity="0.8"/>
+          <!-- MIDDLE EAST / WEST ASIA -->
+          <path d="M530,120 L610,115 L630,130 L625,165 L605,180 L575,180 L548,168 L535,148 Z" fill="#0D2B4E" opacity="0.8"/>
+          <!-- SOUTH ASIA -->
+          <path d="M610,160 L680,155 L700,175 L698,215 L680,235 L655,240 L630,230 L612,210 L607,185 Z" fill="#0D2B4E" opacity="0.8"/>
+          <!-- EAST ASIA -->
+          <path d="M680,90 L790,85 L820,105 L825,145 L810,175 L780,185 L745,180 L710,165 L685,140 L675,115 Z" fill="#0D2B4E" opacity="0.8"/>
+          <!-- SOUTHEAST ASIA -->
+          <path d="M710,190 L780,188 L800,210 L795,240 L770,255 L740,255 L715,240 L705,215 Z" fill="#0D2B4E" opacity="0.8"/>
+          <!-- AUSTRALIA -->
+          <path d="M730,320 L830,315 L855,335 L858,375 L840,400 L800,410 L760,405 L735,385 L725,355 L725,330 Z" fill="#0D2B4E" opacity="0.8"/>
+          <!-- RUSSIA/CENTRAL ASIA -->
+          <path d="M520,55 L780,50 L820,70 L825,90 L800,100 L680,100 L530,95 L510,80 Z" fill="#0D2B4E" opacity="0.6"/>
+
+          <!-- POVERTY REGION OVERLAYS (colored by severity) -->
+          <!-- Sub-Saharan Africa - HIGH poverty (red tint) -->
+          <path d="M440,175 L520,170 L545,185 L555,220 L558,270 L548,320 L530,365 L505,390 L478,405 L450,405 L425,385 L408,345 L402,295 L405,255 L415,215 L425,188 Z" fill="#8B0000" opacity="0.35"/>
+          <!-- South Asia - MEDIUM-HIGH (orange tint) -->
+          <path d="M610,162 L680,157 L700,177 L698,217 L680,237 L655,242 L630,232 L612,212 L607,185 Z" fill="#C85000" opacity="0.3"/>
+          <!-- Southeast Asia - MEDIUM -->
+          <path d="M710,192 L780,190 L800,212 L795,242 L770,257 L740,257 L715,242 L705,217 Z" fill="#B07020" opacity="0.25"/>
+          <!-- Latin America - LOW-MEDIUM (blue tint) -->
+          <path d="M160,272 L220,267 L240,292 L245,332 L235,372 L215,412 L190,432 L165,437 L145,422 L135,392 L130,352 L135,312 L145,287 Z" fill="#1E6B8C" opacity="0.3"/>
+
+          <!-- Country bubbles - JS renders these -->
+          <g id="bubbles"></g>
+
+          <!-- Legend -->
+          <rect x="10" y="390" width="175" height="100" rx="6" fill="#0D2B4E" opacity="0.92"/>
+          <text x="18" y="406" fill="#C9A84C" font-size="9" font-weight="bold" font-family="Arial">POVERTY LEVEL</text>
+          <rect x="18" y="412" width="12" height="10" rx="2" fill="#8B0000"/>
+          <text x="34" y="421" fill="white" font-size="8" font-family="Arial">Very High (&gt;50%)</text>
+          <rect x="18" y="426" width="12" height="10" rx="2" fill="#C85000"/>
+          <text x="34" y="435" fill="white" font-size="8" font-family="Arial">High (30–50%)</text>
+          <rect x="18" y="440" width="12" height="10" rx="2" fill="#B07020"/>
+          <text x="34" y="449" fill="white" font-size="8" font-family="Arial">Medium (15–30%)</text>
+          <rect x="18" y="454" width="12" height="10" rx="2" fill="#1E6B8C"/>
+          <text x="34" y="463" fill="white" font-size="8" font-family="Arial">Low (5–15%)</text>
+          <rect x="18" y="468" width="12" height="10" rx="2" fill="#1F4E79"/>
+          <text x="34" y="477" fill="white" font-size="8" font-family="Arial">Very Low (&lt;5%)</text>
+        </svg>
+      </div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;font-size:10px;color:#64748b">
+        <span id="mapLegend">Bubble size = <span id="metricLabel">poverty rate (larger = higher poverty)</span></span>
+      </div>
+    </div>
+
+    <!-- Country cards below map -->
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px" id="countryCards"></div>
+  </div>
+
+  <!-- SCATTER PANEL -->
+  <div class="panel" id="panel-scatter">
+    <div class="chart-card">
+      <div class="chart-title">Social Protection Coverage vs. Extreme Poverty Rate</div>
+      <div class="chart-sub">Each bubble = one country (latest year) · Bubble size = GDP per capita · Negative trend = inverse relationship confirmed · Source: World Bank PIP + ILO</div>
+      <div class="chart-wrap"><canvas id="scatterChart" height="200"></canvas></div>
+      <div class="scatter-note">
+        <strong style="color:var(--gold)">Research Question Answer:</strong> The negative trend line confirms that higher social protection coverage is associated with lower extreme poverty rates across all six countries.
+        <strong style="color:var(--red)"> South Africa</strong> sits above the trend line — relatively high coverage but persistent poverty — because a Gini coefficient of 0.63 shows structural inequality that cash transfers alone cannot overcome.
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="insight" style="background:#0D1F3C;border-color:var(--sky)">
+        <div class="insight-icon">🔗</div>
+        <div class="insight-title" style="color:var(--sky)">Finding 1: Inverse Relationship</div>
+        <div class="insight-body">Countries above 60% social protection coverage consistently show poverty below 12%. Zimbabwe: 10% coverage → 65% poverty. Germany: 92% coverage → 0% poverty at $3/day line.</div>
+      </div>
+      <div class="insight" style="background:#0D1F3C;border-color:var(--red)">
+        <div class="insight-icon">⚠</div>
+        <div class="insight-title" style="color:var(--red)">Finding 2: Coverage ≠ Sufficient Alone</div>
+        <div class="insight-body">South Africa's anomaly shows that social protection must be paired with structural reform. A Gini above 0.63 means inequality is deeply embedded in land, education, and labour markets.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <span><strong style="color:var(--gold)">Data Sources:</strong> World Bank PIP (pip.worldbank.org) · ILO ILOSTAT (ilostat.ilo.org) · UNDP Global MPI (ophi.org.uk) · UN SDG Database (unstats.un.org) · World Bank WDI</span>
+    <span>Poverty line: $3.00/day (2021 PPP) · Updated June 2025 · ISS Summer 2026 · Ayanda</span>
+  </div>
+
+</div>
+
+<script>
+// ── DATA ────────────────────────────────────────────────────────
+const COUNTRIES = {
+  ZWE:{name:"Zimbabwe",      color:"#C00000", flag:"🇿🇼", group:"Low income"},
+  ZAF:{name:"South Africa",  color:"#ED7D31", flag:"🇿🇦", group:"Upper-middle"},
+  BRA:{name:"Brazil",        color:"#00B0F0", flag:"🇧🇷", group:"Upper-middle"},
+  USA:{name:"United States", color:"#2E75B6", flag:"🇺🇸", group:"High income"},
+  DEU:{name:"Germany",       color:"#70AD47", flag:"🇩🇪", group:"High income"},
+  BGD:{name:"Bangladesh",    color:"#7030A0", flag:"🇧🇩", group:"Lower-middle"},
+};
+
+const TREND = {
+  years:[2015,2017,2019,2020,2021,2022],
+  pov:{
+    ZWE:[65.2,64.1,63.0,66.8,65.5,65.0],
+    ZAF:[35.1,33.8,32.0,34.2,33.0,32.0],
+    BRA:[10.8,10.1, 8.8,10.2, 8.9, 7.0],
+    USA:[ 0.3, 0.2, 0.1, 0.2, 0.1, 0.2],
+    DEU:[ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    BGD:[41.2,30.4,24.1,25.9,22.0,18.4],
+  },
+  sp:{
+    ZWE:[ 9.7, 9.9,10.1,10.2,10.3,10.4],
+    ZAF:[43.8,44.5,45.1,46.8,47.2,46.5],
+    BRA:[60.2,62.1,63.5,71.2,65.4,66.8],
+    USA:[67.2,68.1,68.9,74.1,75.3,70.4],
+    DEU:[90.1,90.5,91.2,91.5,91.8,91.8],
+    BGD:[24.8,26.1,27.4,28.0,28.5,28.9],
+  }
+};
+
+const LATEST = [
+  {iso:"ZWE",name:"Zimbabwe",      pov:65.5,sp:10.3,gini:50.3,gdp:1098, mpi:0.110,group:"Low income",         spend:1.0},
+  {iso:"ZAF",name:"South Africa",  pov:32.0,sp:46.5,gini:63.0,gdp:6132, mpi:0.025,group:"Upper-middle income",spend:4.1},
+  {iso:"BRA",name:"Brazil",        pov: 7.0,sp:66.8,gini:52.9,gdp:8918, mpi:0.010,group:"Upper-middle income",spend:9.0},
+  {iso:"USA",name:"United States", pov: 0.2,sp:70.4,gini:41.0,gdp:76329,mpi:null, group:"High income",        spend:20.8},
+  {iso:"DEU",name:"Germany",       pov: 0.0,sp:91.8,gini:32.1,gdp:48432,mpi:null, group:"High income",        spend:26.3},
+  {iso:"BGD",name:"Bangladesh",    pov:18.4,sp:28.9,gini:33.2,gdp:2688, mpi:0.097,group:"Lower-middle income",spend:2.1},
+];
+
+const MAP_POS = {
+  ZWE:{cx:520,cy:332},ZAF:{cx:508,cy:372},BRA:{cx:255,cy:300},
+  USA:{cx:155,cy:198},DEU:{cx:492,cy:172},BGD:{cx:643,cy:228}
+};
+
+// ── STATE ────────────────────────────────────────────────────────
+let activeISOs = new Set(Object.keys(COUNTRIES));
+let mapMetric = 'pov';
+let charts = {};
+
+// ── COUNTRY FILTER BUTTONS ───────────────────────────────────────
+function buildFilters(){
+  const wrap = document.getElementById('countryFilters');
+  Object.entries(COUNTRIES).forEach(([iso,c])=>{
+    const btn = document.createElement('button');
+    btn.className = 'filter-btn active';
+    btn.style.borderColor = c.color;
+    btn.style.color = c.color;
+    btn.textContent = c.flag+' '+c.name.split(' ')[0];
+    btn.onclick = ()=>toggleCountry(iso,btn,c.color);
+    btn.id = 'fbtn-'+iso;
+    wrap.appendChild(btn);
+  });
+}
+function toggleCountry(iso,btn,color){
+  if(activeISOs.has(iso)){
+    if(activeISOs.size<=1) return;
+    activeISOs.delete(iso);
+    btn.classList.remove('active');
+  } else {
+    activeISOs.add(iso);
+    btn.classList.add('active');
+  }
+  rebuildCharts();
+}
+
+// ── CHART DEFAULTS ───────────────────────────────────────────────
+Chart.defaults.color = '#94a3b8';
+Chart.defaults.font.family = "'Segoe UI', Arial, sans-serif";
+
+function gridOpts(){
+  return {color:'#1e3a5f',drawBorder:false};
+}
+function tickOpts(fmt){
+  return {color:'#94a3b8',font:{size:10},callback:fmt||(v=>v)};
+}
+
+// ── TREND CHARTS ─────────────────────────────────────────────────
+function buildTrendChart(){
+  if(charts.trend){charts.trend.destroy();}
+  if(charts.sp){charts.sp.destroy();}
+  const isos = [...activeISOs];
+  const years = TREND.years;
+
+  // Poverty trend
+  charts.trend = new Chart(document.getElementById('trendChart'),{
+    type:'line',
+    data:{
+      labels:years,
+      datasets: isos.map(iso=>({
+        label:COUNTRIES[iso].name,
+        data:TREND.pov[iso],
+        borderColor:COUNTRIES[iso].color,
+        backgroundColor:'transparent',
+        borderWidth:2.5,
+        pointRadius:3,
+        pointHoverRadius:5,
+        tension:0.1,
+      }))
+    },
+    options:{
+      responsive:true,
+      plugins:{
+        legend:{position:'bottom',labels:{boxWidth:14,padding:10,font:{size:10}}},
+        tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}%`}},
+        annotation:{
+          annotations:{
+            covid:{type:'line',xMin:2020,xMax:2020,borderColor:'rgba(192,0,0,0.6)',borderWidth:1.5,borderDash:[5,5],
+              label:{display:true,content:'COVID-19',position:'start',color:'#C00000',font:{size:9}}}
+          }
+        }
+      },
+      scales:{
+        x:{grid:gridOpts(),ticks:tickOpts()},
+        y:{min:0,max:80,grid:gridOpts(),ticks:tickOpts(v=>v+'%'),title:{display:true,text:'% below $3.00/day',font:{size:10},color:'#64748b'}}
+      }
+    }
+  });
+
+  // SP trend
+  charts.sp = new Chart(document.getElementById('spChart'),{
+    type:'line',
+    data:{
+      labels:years,
+      datasets: isos.map(iso=>({
+        label:COUNTRIES[iso].name,
+        data:TREND.sp[iso],
+        borderColor:COUNTRIES[iso].color,
+        backgroundColor:'transparent',
+        borderWidth:2.5,
+        borderDash:[6,3],
+        pointRadius:3,
+        pointHoverRadius:5,
+        tension:0.1,
+      }))
+    },
+    options:{
+      responsive:true,
+      plugins:{
+        legend:{position:'bottom',labels:{boxWidth:14,padding:10,font:{size:10}}},
+        tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}%`}}
+      },
+      scales:{
+        x:{grid:gridOpts(),ticks:tickOpts()},
+        y:{min:0,max:100,grid:gridOpts(),ticks:tickOpts(v=>v+'%'),title:{display:true,text:'% covered',font:{size:10},color:'#64748b'}}
+      }
+    }
+  });
+}
+
+// ── BAR CHART ────────────────────────────────────────────────────
+function buildBarChart(){
+  if(charts.bar){charts.bar.destroy();}
+  const data = LATEST.filter(d=>activeISOs.has(d.iso)).sort((a,b)=>b.pov-a.pov);
+  charts.bar = new Chart(document.getElementById('barChart'),{
+    type:'bar',
+    data:{
+      labels:data.map(d=>d.name),
+      datasets:[
+        {label:'Poverty Rate %',data:data.map(d=>d.pov),backgroundColor:'rgba(192,0,0,0.85)',borderRadius:4},
+        {label:'Social Protection %',data:data.map(d=>d.sp),backgroundColor:'rgba(0,176,240,0.85)',borderRadius:4},
+      ]
+    },
+    options:{
+      responsive:true,
+      plugins:{
+        legend:{position:'top',labels:{boxWidth:14,padding:10,font:{size:10}}},
+        tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}%`}}
+      },
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#94a3b8',font:{size:10}}},
+        y:{min:0,max:100,grid:gridOpts(),ticks:tickOpts(v=>v+'%')}
+      }
+    }
+  });
+
+  // Table
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML='';
+  data.forEach(d=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td style="color:${COUNTRIES[d.iso].color};font-weight:700">${COUNTRIES[d.iso].flag} ${d.name}</td>
+      <td style="color:#94a3b8">${d.group}</td>
+      <td style="color:#C00000;font-weight:700">${d.pov}%</td>
+      <td style="color:#00B0F0;font-weight:700">${d.sp}%</td>
+      <td>${d.gini}</td>
+      <td>$${d.gdp.toLocaleString()}</td>
+      <td>${d.spend}%</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+// ── WORLD MAP ────────────────────────────────────────────────────
+// Geographic coordinates mapped to SVG viewBox 0 0 960 500
+// lon: -180 to 180 → x: 0 to 960
+// lat: 85 to -60 → y: 0 to 500
+function lonLatToSVG(lon, lat) {
+  const x = ((lon + 180) / 360) * 960;
+  const y = ((85 - lat) / 145) * 500;
+  return {x, y};
+}
+
+const GEO_POS = {
+  ZWE: lonLatToSVG(30.0,  -20.0),
+  ZAF: lonLatToSVG(25.0,  -29.0),
+  BRA: lonLatToSVG(-51.0, -14.0),
+  USA: lonLatToSVG(-97.0,  38.0),
+  DEU: lonLatToSVG(10.0,   51.0),
+  BGD: lonLatToSVG(90.0,   23.7),
+};
+
+function buildMap(){
+  const svg = document.getElementById('bubbles');
+  svg.innerHTML='';
+  const tt = document.getElementById('tooltip');
+  const data = LATEST.filter(d=>activeISOs.has(d.iso));
+  const maxVal = mapMetric==='pov' ? 70 : 100;
+
+  data.forEach(d=>{
+    const val = mapMetric==='pov' ? d.pov : d.sp;
+    const pos = GEO_POS[d.iso];
+    const r = 14 + (val/maxVal)*28;
+    const fillColor = mapMetric==='pov'
+      ? `rgba(192,0,0,${0.25+(val/maxVal)*0.65})`
+      : `rgba(0,176,240,${0.25+(val/maxVal)*0.65})`;
+    const strokeColor = COUNTRIES[d.iso].color;
+
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.style.cursor='pointer';
+
+    // Outer glow
+    const glow = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    glow.setAttribute('cx',pos.x); glow.setAttribute('cy',pos.y);
+    glow.setAttribute('r',r+6); glow.setAttribute('fill',strokeColor);
+    glow.setAttribute('opacity','0.15');
+
+    const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    circle.setAttribute('cx',pos.x); circle.setAttribute('cy',pos.y);
+    circle.setAttribute('r',r); circle.setAttribute('fill',fillColor);
+    circle.setAttribute('stroke',strokeColor); circle.setAttribute('stroke-width','2.5');
+    circle.style.transition='all 0.2s';
+
+    const txt1 = document.createElementNS('http://www.w3.org/2000/svg','text');
+    txt1.setAttribute('x',pos.x); txt1.setAttribute('y',pos.y+3);
+    txt1.setAttribute('text-anchor','middle');
+    txt1.setAttribute('fill','white'); txt1.setAttribute('font-size','9');
+    txt1.setAttribute('font-weight','bold'); txt1.setAttribute('font-family','Arial');
+    txt1.textContent=val.toFixed(0)+'%';
+
+    const txt2 = document.createElementNS('http://www.w3.org/2000/svg','text');
+    txt2.setAttribute('x',pos.x); txt2.setAttribute('y',pos.y+r+13);
+    txt2.setAttribute('text-anchor','middle');
+    txt2.setAttribute('fill',strokeColor); txt2.setAttribute('font-size','8.5');
+    txt2.setAttribute('font-weight','bold'); txt2.setAttribute('font-family','Arial');
+    txt2.textContent=d.name.split(' ')[0]==='South'?'S.Africa':d.name.split(' ')[0];
+
+    g.onmouseenter=(e)=>{
+      circle.setAttribute('r',r+4); circle.setAttribute('stroke-width','3.5');
+      tt.style.display='block';
+      tt.innerHTML=`<strong>${COUNTRIES[d.iso].flag} ${d.name}</strong>
+        Poverty Rate: <b style="color:#C00000">${d.pov}%</b><br>
+        Social Protection: <b style="color:#00B0F0">${d.sp}%</b><br>
+        Gini Index: <b>${d.gini}</b><br>
+        GDP/capita: <b>$${d.gdp.toLocaleString()}</b><br>
+        <span style="color:#64748b;font-size:9px">${d.group}</span>`;
+    };
+    g.onmousemove=(e)=>{
+      tt.style.left=(e.clientX+14)+'px'; tt.style.top=(e.clientY-10)+'px';
+    };
+    g.onmouseleave=()=>{
+      circle.setAttribute('r',r); circle.setAttribute('stroke-width','2.5');
+      tt.style.display='none';
+    };
+
+    g.appendChild(glow); g.appendChild(circle); g.appendChild(txt1); g.appendChild(txt2);
+    svg.appendChild(g);
+  });
+
+  // Update metric label
+  const lbl = document.getElementById('metricLabel');
+  if(lbl) lbl.textContent = mapMetric==='pov'
+    ? 'poverty rate (larger = more poverty)' : 'SP coverage (larger = more coverage)';
+
+  // Build country cards
+  const cards = document.getElementById('countryCards');
+  if(cards){
+    cards.innerHTML='';
+    data.sort((a,b)=>b.pov-a.pov).forEach(d=>{
+      const col = COUNTRIES[d.iso].color;
+      const card = document.createElement('div');
+      card.style.cssText=`background:#0D1F3C;border-radius:8px;padding:10px 12px;border-left:3px solid ${col}`;
+      card.innerHTML=`
+        <div style="font-size:12px;font-weight:700;color:${col};margin-bottom:4px">${COUNTRIES[d.iso].flag} ${d.name}</div>
+        <div style="font-size:10px;color:#cbd5e1;line-height:1.6">
+          Poverty: <strong style="color:#C00000">${d.pov}%</strong><br>
+          Social Protection: <strong style="color:#00B0F0">${d.sp}%</strong><br>
+          <span style="color:#64748b;font-size:9px">${d.group}</span>
+        </div>`;
+      cards.appendChild(card);
+    });
+  }
+}
+
+function setMapMetric(m){
+  mapMetric=m;
+  document.getElementById('btnPov').classList.toggle('active-map',m==='pov');
+  document.getElementById('btnSp').classList.toggle('active-map',m==='sp');
+  buildMap();
+}
+
+// ── SCATTER ──────────────────────────────────────────────────────
+function buildScatter(){
+  if(charts.scatter){charts.scatter.destroy();}
+  const data = LATEST.filter(d=>activeISOs.has(d.iso));
+
+  // Compute trend line (simple linear regression)
+  const xs=data.map(d=>d.sp), ys=data.map(d=>d.pov);
+  const n=xs.length, sumX=xs.reduce((a,b)=>a+b,0), sumY=ys.reduce((a,b)=>a+b,0);
+  const sumXY=xs.reduce((s,x,i)=>s+x*ys[i],0), sumX2=xs.reduce((s,x)=>s+x*x,0);
+  const slope=(n*sumXY-sumX*sumY)/(n*sumX2-sumX*sumX);
+  const intercept=(sumY-slope*sumX)/n;
+  const trendLine=[{x:0,y:intercept},{x:100,y:slope*100+intercept}];
+
+  charts.scatter = new Chart(document.getElementById('scatterChart'),{
+    type:'scatter',
+    data:{
+      datasets:[
+        ...data.map(d=>({
+          label:d.name,
+          data:[{x:d.sp,y:d.pov,name:d.name,iso:d.iso}],
+          backgroundColor:COUNTRIES[d.iso].color+'99',
+          borderColor:COUNTRIES[d.iso].color,
+          borderWidth:2,
+          pointRadius:d.gdp>10000?18:d.gdp>5000?14:d.gdp>2000?11:8,
+          pointHoverRadius:d.gdp>10000?21:d.gdp>5000?17:d.gdp>2000?14:11,
+        })),
+        {
+          label:'Trend Line',
+          data:trendLine,
+          type:'line',
+          borderColor:'rgba(201,168,76,0.7)',
+          borderWidth:2,
+          borderDash:[8,4],
+          pointRadius:0,
+          fill:false,
+          tension:0,
+        }
+      ]
+    },
+    options:{
+      responsive:true,
+      plugins:{
+        legend:{position:'bottom',labels:{
+          filter:item=>item.text!=='Trend Line'||true,
+          boxWidth:10,padding:8,font:{size:9}
+        }},
+        tooltip:{
+          callbacks:{
+            label:ctx=>{
+              if(ctx.dataset.label==='Trend Line') return null;
+              const d=ctx.raw;
+              return [`${d.name}`,`SP Coverage: ${d.x}%`,`Poverty: ${d.y}%`];
+            }
+          }
+        }
+      },
+      scales:{
+        x:{min:0,max:100,grid:gridOpts(),ticks:tickOpts(v=>v+'%'),
+           title:{display:true,text:'Social Protection Coverage (%)',font:{size:11},color:'#64748b'}},
+        y:{min:0,max:80,grid:gridOpts(),ticks:tickOpts(v=>v+'%'),
+           title:{display:true,text:'Extreme Poverty Rate (%)',font:{size:11},color:'#64748b'}}
+      }
+    }
+  });
+
+  // Draw country labels on canvas after render
+  setTimeout(()=>{
+    const canvas=document.getElementById('scatterChart');
+    const chart=charts.scatter;
+    const ctx=canvas.getContext('2d');
+    data.forEach(d=>{
+      const meta=chart.getDatasetMeta(data.indexOf(d));
+      if(meta.data[0]){
+        const pt=meta.data[0];
+        ctx.fillStyle='#fff';
+        ctx.font='bold 9px Segoe UI';
+        ctx.textAlign='center';
+        ctx.fillText(d.iso,pt.x,pt.y+3);
+      }
+    });
+  },100);
+}
+
+// ── TABS ─────────────────────────────────────────────────────────
+function showTab(id,btn){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('panel-'+id).classList.add('active');
+  btn.classList.add('active');
+  if(id==='map') buildMap();
+  if(id==='scatter') buildScatter();
+}
+
+// ── REBUILD ALL ──────────────────────────────────────────────────
+function rebuildCharts(){
+  buildTrendChart();
+  buildBarChart();
+  buildMap();
+  buildScatter();
+}
+
+// ── INIT ─────────────────────────────────────────────────────────
+buildFilters();
+rebuildCharts();
+</script>
+</body>
+</html>
